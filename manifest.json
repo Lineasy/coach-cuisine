@@ -1,6 +1,6 @@
 {
- "name": "Suivi de vie",
- "short_name": "Suivi de vie",
+ "name": "Nest Pulse",
+ "short_name": "Nest Pulse",
  "start_url": "./",
  "scope": "./",
  "display": "browser",

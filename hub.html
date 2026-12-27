@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Suivi de vie</title>
+<title>Nest Pulse</title>
 <meta name="claude:search" content="Écran de suivi de vie pour deux personnes, pensé pour une Nest Hub en cuisine. Chacun coche ses objectifs du jour (sport, yoga, lecture, tâches nommées), puis consulte des graphiques par semaine, mois ou année. Noir et néon, façon chronomètre. Suivi d'habitudes, habit tracker, journal d'activités.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&family=JetBrains+Mono:wght@200;400&display=swap">
@@ -463,7 +463,7 @@ addEventListener('error', e => { lost = String(e.message || 'erreur').slice(0, 6
    au bout de 10 min une page qui ne lit aucun média. La page se déclare donc comme récepteur Cast, retire
    cette couche et recharge une image cachée toutes les 9 min. Méthode documentée par ha-catt-fix (voir README). */
 let castState = '';
-if (!demo && self === top && /CrKey/.test(navigator.userAgent)) { /* dans Accueil Nest, c'est la page parente qui s'en charge */
+if (!demo && self === top && /CrKey/.test(navigator.userAgent)) { /* dans Nest Dock, c'est la page parente qui s'en charge */
   castState = 'cast en attente';
   const clear = () => {
     document.querySelectorAll('touch-controls').forEach(e => e.remove());
@@ -483,7 +483,7 @@ if (!demo && self === top && /CrKey/.test(navigator.userAgent)) { /* dans Accuei
         try {
           const r = new F.messages.LoadRequestData(), m = r.media = new F.messages.MediaInformation();
           m.contentId = 'https://cast.home-assistant.io/images/google-nest-hub.png'; m.contentType = 'image/png'; m.streamType = F.messages.StreamType.NONE;
-          m.metadata = new F.messages.GenericMediaMetadata(); m.metadata.title = 'Suivi de vie'; r.autoplay = true; r.requestId = 0;
+          m.metadata = new F.messages.GenericMediaMetadata(); m.metadata.title = 'Nest Pulse'; r.autoplay = true; r.requestId = 0;
           Promise.resolve(X.getPlayerManager().load(r)).then(() => say('cast OK'), () => say('cast sans image'));
         } catch (e) { say('cast sans image'); }
       };
@@ -507,7 +507,7 @@ function beat() {
 }
 function diag() {
   if (demo) return;
-  $('diag').textContent = `v11, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${castState ? ', ' + castState : ''}${lost ? ', ' + lost : ''}`;
+  $('diag').textContent = `v12, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${castState ? ', ' + castState : ''}${lost ? ', ' + lost : ''}`;
   const age = state.bk ? Math.max(0, C.daysTo(C.key(now()), C.unkey(state.bk)) - 1) : null;
   $('bk').textContent = age === null ? 'Aucune sauvegarde (Objectifs › Sauvegarder)' : age > 13 ? `Sauvegarde : ${age} j, à refaire` : age ? `Sauvegarde : il y a ${age} j` : 'Sauvegarde : aujourd’hui';
 }
