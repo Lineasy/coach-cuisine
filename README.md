@@ -20,6 +20,8 @@ Ouvrir l'adresse GitHub Pages dans Chrome Android, régler les profils, puis « 
 Plan B avec Termux : `pip install catt`, puis `catt -d "NOM DE LA NEST HUB" cast_site "ADRESSE COPIÉE"`.
 Le lancement passe par DashCast, un récepteur Cast public maintenu par un tiers. Il reçoit l'adresse de la page, qui contient les réglages (prénoms, horaires, séances).
 
+Les prénoms se saisissent sur la page du téléphone, ou directement sur l'écran en touchant le nom.
+
 ## Données
 Les réponses restent dans la mémoire du navigateur de la Nest Hub. Pas de sauvegarde : elles peuvent être perdues si l'appareil efface cette mémoire.
 

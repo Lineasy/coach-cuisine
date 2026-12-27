@@ -13,7 +13,7 @@ section{padding:20px 26px 16px;display:flex;flex-direction:column;overflow:hidde
 #a.soir{background:#0b2433}#b.soir{background:#2c1225}
 section.vert{background:#0d6b3e!important}section.orange{background:#f2a51f!important;color:#1c1300;--b:rgba(0,0,0,.14)}section.rouge{background:#a3231b!important}
 header{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin-bottom:10px}
-header b{font-size:26px}
+header button{font-size:26px;font-weight:700;min-height:48px;padding:4px 14px;margin-left:-14px;background:none}header small{font-size:15px;font-weight:400;margin-left:10px;text-decoration:underline}
 h2{font-size:32px;line-height:1.1;margin:6px 0 14px;font-weight:600}
 p{margin:0 0 8px}
 .big{font-size:64px;line-height:1;font-weight:700;margin:4px 0 10px;overflow-wrap:anywhere}
@@ -33,10 +33,14 @@ button:active{opacity:.6}button:focus-visible{outline:3px solid currentColor;out
 footer{height:30px;flex:none;padding:0 26px;display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#b9c4cb}
 #demo{display:none;gap:8px;padding:8px 26px;align-items:center;font-size:15px;flex-wrap:wrap}
 #demo button{min-height:44px;font-size:16px;background:#26323a}#demo .on{background:#fff}
-@media(max-width:760px){html,body{height:auto}main{display:block}section{padding:20px 16px;min-height:430px}footer{height:auto;padding:10px 16px;flex-wrap:wrap}#demo{padding:10px 16px}#a.big{font-size:52px}.step{grid-template-columns:1fr 56px 92px 56px}.step strong{font-size:30px}}
+#kb{--b:#26323a;position:fixed;inset:0;background:#0b0f12;padding:16px 26px;display:none;flex-direction:column;gap:8px;justify-content:center;z-index:2}#kb.open{display:flex}
+#kb label{font-size:22px}#kb input{width:100%;font:600 32px Roboto,system-ui,sans-serif;padding:10px 16px;border:0;border-radius:14px;margin:6px 0 4px;color:#10242f;background:#fff}
+#kb div{display:flex;gap:8px}#kb div button{flex:1;padding:0;min-height:66px;font-size:26px}#kb .wide{font-size:20px}#kb .go{background:#fff}
+@media(max-width:760px){html,body{height:auto}main{display:block}section{padding:20px 16px;min-height:430px}footer{height:auto;padding:10px 16px;flex-wrap:wrap}#demo{padding:10px 16px}#kb{padding:16px 8px}#kb div{gap:4px}#kb div button{min-height:52px;font-size:20px;border-radius:9px}#kb .wide{font-size:14px}.step{grid-template-columns:1fr 56px 92px 56px}.step strong{font-size:30px}}
 </style></head><body>
 <div id="demo"><span>Aperçu avec des données d’exemple :</span><button data-t="05:05">Matin</button><button data-t="14:00">Journée</button><button data-t="21:10">Soir</button></div>
 <main><section id="a"></section><section id="b"></section></main>
+<div id="kb" role="dialog" aria-modal="true" aria-label="Changer le prénom"><label>Ton prénom<input id="kbname" maxlength="16" autocomplete="off" spellcheck="false"></label></div>
 <footer><span id="clock"></span><span id="diag"></span></footer>
 <script src="core.js"></script>
 <script>
@@ -55,7 +59,11 @@ if (!demo) {
 }
 const h = /[#&]c=([\w-]+)/.exec(location.hash), sent = h && C.decode(h[1]);
 /* Réglages venus du téléphone : appliqués une seule fois, pour garder les séances changées sur l'écran. */
-if (sent && state.sent !== h[1]) { state.cfg = sent; state.sent = h[1]; }
+if (sent && state.sent !== h[1]) {
+  /* Un prénom saisi sur l'écran n'est jamais remplacé par « Profil 1 » ou « Profil 2 ». */
+  for (const id of ['a', 'b']) if (sent[id].name === C.DEFAULTS[id].name) sent[id].name = state.cfg[id].name;
+  state.cfg = sent; state.sent = h[1];
+}
 if (demo) {
   if (!sent) {
     Object.assign(state.cfg.a, { snack: 'Shake + banane', week: ['Muscu', 'Course', 'Muay Thai', 'Course', 'Muscu', 'Course', 'Muscu'] });
@@ -68,8 +76,10 @@ if (demo) {
 }
 if (q.get('t')) setTime(q.get('t')); else if (window.DEMO) setTime('05:05');
 
+if (demo && !sent) try { const n = JSON.parse(localStorage.getItem(K + '-apercu') || '{}'); for (const id of ['a', 'b']) if (n[id]) state.cfg[id].name = String(n[id]).slice(0, 16); } catch (e) {}
+
 function save() {
-  if (demo) return;
+  if (demo) { try { localStorage.setItem(K + '-apercu', JSON.stringify({ a: state.cfg.a.name, b: state.cfg.b.name })); } catch (e) {} return; }
   for (const id of ['a', 'b']) for (const k of Object.keys(state.log[id]).sort().slice(0, -90)) delete state.log[id][k];
   try { localStorage.setItem(K, JSON.stringify(state)); } catch (e) { memOK = false; }
 }
@@ -113,7 +123,7 @@ function draw() {
   for (const id of ['a', 'b']) {
     const c = ctx(id), ph = C.phase(now(), c.p), complete = c.l.night && c.l.form && (!c.p.garmin || c.l.hrv || c.l.form === 'mal');
     const cls = ph + (ph === 'matin' && complete ? ' ' + C.readiness(c.l).color : '');
-    const html = `<header><b>${C.esc(c.p.name)}</b></header>` + views[ph](id, c);
+    const html = `<header><button data-do="name" aria-label="Changer le prénom : ${C.esc(c.p.name)}">${C.esc(c.p.name)}${c.p.name === C.DEFAULTS[id].name ? '<small>Mettre un prénom</small>' : ''}</button></header>` + views[ph](id, c);
     if (last[id] !== cls + html) { last[id] = cls + html; $(id).className = cls; $(id).innerHTML = html; }
   }
   const d = now();
@@ -126,6 +136,7 @@ for (const id of ['a', 'b']) $(id).addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b) return;
   const act = b.dataset.do, { p, day, l } = ctx(id), u = ui[id];
   let m;
+  if (act === 'name') return openKb(id);
   if (act === 'night') { Object.assign(l, { night: 1, bed: u.bed, wake: u.wake }); ui[id] = {}; }
   else if (act === 'redo') { ui[id] = { bed: l.bed, wake: l.wake }; delete l.night; delete l.form; delete l.hrv; }
   else if (act === 'redoEve') { delete l.done; delete l.prot; delete l.energy; }
@@ -136,6 +147,19 @@ for (const id of ['a', 'b']) $(id).addEventListener('click', e => {
   else if ((m = /^(bed|wake):(-?\d+)$/.exec(act))) u[m[1]] = C.mod(u[m[1]] + +m[2]);
   save(); draw();
 });
+/* Clavier intégré : la Nest Hub n'en propose pas forcément un dans une page web. */
+let who = 'a';
+const kb = $('kb'), field = $('kbname');
+kb.insertAdjacentHTML('beforeend', ['azertyuiop', 'qsdfghjklm', 'wxcvbn-éèç', 'ëïôâ’'].map((row, i) => `<div>${[...row].map(c => `<button data-c="${c}">${c.toUpperCase()}</button>`).join('')}${i === 3 ? '<button class="wide" data-c=" ">Espace</button><button class="wide" data-k="del">Effacer</button>' : ''}</div>`).join('') + '<div><button class="wide" data-k="no">Annuler</button><button class="wide go" data-k="ok">Enregistrer</button></div>');
+function openKb(id) { who = id; field.value = state.cfg[id].name === C.DEFAULTS[id].name ? '' : state.cfg[id].name; kb.classList.add('open'); }
+function closeKb(ok) { if (ok) { state.cfg[who].name = field.value.trim().slice(0, 16) || C.DEFAULTS[who].name; save(); } field.blur(); kb.classList.remove('open'); draw(); }
+kb.addEventListener('click', e => {
+  const { c, k } = e.target.dataset, v = field.value;
+  if (k === 'ok' || k === 'no') closeKb(k === 'ok');
+  else if (k === 'del') field.value = v.slice(0, -1);
+  else if (c && v.length < 16) field.value += /^$|[ -]$/.test(v) ? c.toUpperCase() : c;
+});
+field.addEventListener('keydown', e => { if (e.key === 'Enter') closeKb(true); });
 /* Diagnostic de la phase de test : combien de temps l'écran reste-t-il affiché ? */
 let prev = null;
 if (!demo) try { prev = JSON.parse(localStorage.getItem(K + '-vu') || 'null'); } catch (e) {}
