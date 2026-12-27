@@ -10,7 +10,7 @@
 html,body{height:100%;margin:0}
 body{background:#000;color:var(--ink);font:18px/1.3 "Space Grotesk",Roboto,system-ui,sans-serif;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:14px;min-height:52px;padding:6px 16px;cursor:pointer}
-button,label,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:active,button.hit{background:#0b4d58}section{contain:strict}button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button,label,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:active{background:#0b4d58}button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 .go{border-color:var(--cy);color:var(--cy)}.on{border-color:var(--cy);background:#00252b;color:#a6f5ff}
 .bare{border:0;padding:0}.num{font-family:var(--mono);font-weight:200;letter-spacing:-1px}.soft{color:var(--soft)}
 main{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -56,7 +56,7 @@ h2{font-size:28px;font-weight:500;margin:12px 0 14px;line-height:1.1}
 #kb{gap:8px;justify-content:center}#kb label{font-size:20px;color:var(--soft)}
 #kb input{width:100%;font:500 30px "Space Grotesk",Roboto,sans-serif;padding:8px 0;border:0;border-bottom:1px solid var(--cy);background:none;color:#fff;margin-bottom:6px;outline:0}
 #kb div{display:flex;gap:8px}#kb div button{flex:1;padding:0;min-height:62px;font-size:24px}#kb .wide{font-size:18px}
-@media(max-width:760px){html,body{height:auto}main{display:block}section{padding:14px 16px 20px;contain:none}section+section{border-left:0;border-top:1px solid var(--line)}.list{overflow:visible}footer{height:auto;padding:10px 16px;flex-wrap:wrap}#demo{padding:8px 16px}
+@media(max-width:760px){html,body{height:auto}main{display:block}section{padding:14px 16px 20px}section+section{border-left:0;border-top:1px solid var(--line)}.list{overflow:visible}footer{height:auto;padding:10px 16px;flex-wrap:wrap}#demo{padding:8px 16px}
 #ov{padding:14px 16px}.bar h1{flex-basis:100%;white-space:normal}.bar button{flex:1 1 auto;padding:4px 6px;font-size:15px}.bilan{display:block}.fig{grid-template-columns:repeat(3,1fr);margin:10px 0 16px}.fig .num{font-size:34px}.fig .s{font-size:18px}.goals,.edit{grid-template-columns:1fr}.col i{width:70%}
 #kb{padding:16px 6px}#kb div{gap:4px}#kb div button{min-height:50px;font-size:18px;border-radius:9px}#kb .wide{font-size:14px}.step{grid-template-columns:1fr 50px 112px 50px}.step strong{font-size:26px}}
 </style></head><body>
@@ -65,7 +65,7 @@ h2{font-size:28px;font-weight:500;margin:12px 0 14px;line-height:1.1}
 <footer><span id="clock"></span><span id="diag"></span></footer>
 <div id="ov" role="dialog" aria-modal="true"></div>
 <div id="kb" role="dialog" aria-modal="true" aria-label="Clavier"><label><span id="kblab"></span><input id="kbname" autocomplete="off" spellcheck="false"></label></div>
-<script src="core.js"></script>
+<script src="core.js?v=6"></script>
 <script>
 {
 const C = Core, q = new URLSearchParams(location.search), demo = !!window.DEMO || q.has('demo');
@@ -283,22 +283,11 @@ kb.addEventListener('click', e => {
   else if (c && v.length < field.maxLength) field.value += v === '' || (field.maxLength === 16 && /[ -]$/.test(v)) ? c.toUpperCase() : c;
 });
 field.addEventListener('keydown', e => { if (e.key === 'Enter') closeKb(true); });
-/* Réagit dès que le doigt se lève, sans attendre le « clic » du navigateur, qui peut arriver bien plus tard. */
-let down = null, handled = 0;
-const lift = () => { if (down) down.b.classList.remove('hit'); down = null; };
-addEventListener('pointerdown', e => {
-  touched = Date.now(); lift();
-  const b = e.isPrimary && !e.button && e.target.closest && e.target.closest('button');
-  if (b) { down = { b, x: e.clientX, y: e.clientY }; b.classList.add('hit'); }
-}, true);
-addEventListener('pointercancel', lift, true);
-addEventListener('pointerup', e => {
-  const d = down; lift();
-  if (!d || !d.b.isConnected || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
-  handled = Date.now(); d.b.click();
-}, true);
-addEventListener('click', e => { if (e.isTrusted && e.detail && Date.now() - handled < 900 && e.target.closest('button')) { e.stopPropagation(); e.preventDefault(); } }, true);
-
+/* Clics natifs uniquement. Le pied de page compte ce que l'écran reçoit vraiment, pour diagnostiquer le tactile. */
+const seen = { down: 0, click: 0, ms: 0 }; let lost = '';
+addEventListener('pointerdown', () => { touched = Date.now(); seen.down++; diag(); }, true);
+addEventListener('click', () => { const t = performance.now(); touched = Date.now(); seen.click++; setTimeout(() => { seen.ms = Math.round(performance.now() - t); diag(); }); }, true);
+addEventListener('error', e => { lost = String(e.message || 'erreur').slice(0, 60); diag(); });
 /* Diagnostic de la phase de test : combien de temps l'écran reste-t-il affiché ? */
 let prev = null;
 if (!demo) try { prev = JSON.parse(localStorage.getItem(K + '-vu') || 'null'); } catch (e) {}
@@ -307,9 +296,12 @@ function beat() {
   if (!demo && Date.now() - touched > 18e4) { view = null; ui = { a: {}, b: {} }; kb.classList.remove('open'); }
   draw();
   if (demo) return;
-  const m = Math.floor((Date.now() - started) / 6e4);
-  try { localStorage.setItem(K + '-vu', JSON.stringify({ m })); } catch (e) { memOK = false; }
-  $('diag').textContent = `Test : affiché depuis ${m} min${prev ? `, fois d’avant ${prev.m} min` : ''}, mémoire ${memOK ? 'OK' : 'indisponible'}`;
+  try { localStorage.setItem(K + '-vu', JSON.stringify({ m: Math.floor((Date.now() - started) / 6e4) })); } catch (e) { memOK = false; }
+  diag();
+}
+function diag() {
+  if (demo) return;
+  $('diag').textContent = `v6, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${lost ? ', ' + lost : ''}`;
 }
 if (!demo && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 draw(); save(); beat(); setInterval(beat, 15000);
