@@ -1,0 +1,16 @@
+{
+ "name": "Suivi de vie",
+ "short_name": "Suivi de vie",
+ "start_url": "./",
+ "scope": "./",
+ "display": "browser",
+ "background_color": "#000000",
+ "theme_color": "#000000",
+ "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  }
+ ]
+}
