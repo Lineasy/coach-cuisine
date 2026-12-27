@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>Suivi de vie</title>
+<html lang="fr"><head><meta charset="utf-8"><title>Nest Pulse</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><link rel="icon" type="image/svg+xml" sizes="any" href="icon.svg"><meta name="theme-color" content="#000000">
 <style>
@@ -14,7 +14,7 @@ input[type=checkbox]{width:24px;min-height:24px;vertical-align:middle;margin-rig
 button,a.b{display:block;width:100%;font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;min-height:52px;border:1px solid #263038;border-radius:14px;background:#000;color:#e6edf3;margin-top:10px;padding:16px;text-align:center;text-decoration:none}
 #cast{border-color:#00e5ff;background:#00252b;color:#a6f5ff;font-size:20px}#save.new{border-color:#00e5ff}#save.new #dl{border-color:#00e5ff;background:#00252b;color:#a6f5ff}[hidden]{display:none!important}#msg{min-height:24px;font-weight:600}
 </style></head><body><main>
-<h1>Suivi de vie</h1><p>Règle les deux profils, puis envoie l’écran sur la Nest Hub. Les objectifs se gèrent ensuite sur l’écran. Ouvre cette page dans Chrome, sur le même Wi-Fi. Version 11.</p>
+<h1>Nest Pulse</h1><p>Ton suivi de vie. Règle les deux profils, puis envoie l’écran sur la Nest Hub. Les objectifs se gèrent ensuite sur l’écran. Ouvre cette page dans Chrome, sur le même Wi-Fi. Version 12.</p>
 <button id="cast">Lancer sur la Nest Hub</button><p id="msg" role="status"></p>
 <label><input type="checkbox" id="force">Ancien mode d’affichage, seulement si l’écran reste vide (les boutons n’y marchent pas)</label>
 <label id="rl" hidden><input type="checkbox" id="restore">Remettre aussi ma sauvegarde sur la Nest Hub, si elle a perdu l’historique</label>
@@ -46,7 +46,7 @@ else if (/[#&]s=/.test(location.hash)) note = 'Sauvegarde illisible : rescanne l
 const t = m => C.hm(m).padStart(5, '0');
 const f = (id, k, label, type, v, x = '') => `<label><span>${label}</span><input id="${id}-${k}" type="${type}" value="${C.esc(v)}" ${x}></label>`;
 $('forms').innerHTML = ['a', 'b'].map(id => { const p = cfg[id]; return `<fieldset id="${id}"><h2>${id === 'a' ? 'Moitié gauche' : 'Moitié droite'}</h2>${f(id, 'name', 'Prénom', 'text', p.name, 'maxlength="16"')}<div class="two">${f(id, 'wake', 'Réveil', 'time', t(p.wake))}${f(id, 'bed', 'Coucher', 'time', t(p.bed))}</div><div class="two">${f(id, 'raceName', 'Objectif (facultatif)', 'text', p.raceName, 'maxlength="24"')}${f(id, 'raceDate', 'Date', 'date', p.raceDate)}</div><label><input type="checkbox" id="${id}-garmin" ${p.garmin ? 'checked' : ''}>A une Garmin qui donne le statut VFC</label></fieldset>`; }).join('');
-const url = (x, s) => new URL('hub.html' + (x || '?v=11') + '#c=' + C.encode(cfg) + (s ? '&s=' + s : ''), location.href).href;
+const url = (x, s) => new URL('hub.html' + (x || '?v=12') + '#c=' + C.encode(cfg) + (s ? '&s=' + s : ''), location.href).href;
 function read() {
   const o = {};
   for (const id of ['a', 'b']) { const v = k => $(id + '-' + k).value; o[id] = { name: v('name'), wake: v('wake') ? C.parseHm(v('wake')) : NaN, bed: v('bed') ? C.parseHm(v('bed')) : NaN, raceName: v('raceName'), raceDate: v('raceDate'), garmin: $(id + '-garmin').checked }; }

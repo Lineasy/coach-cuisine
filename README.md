@@ -1,4 +1,7 @@
-# Suivi de vie (Nest Hub 2)
+# Nest Pulse
+
+Ton suivi de vie sur Nest Hub 2 : https://lineasy.github.io/nest-pulse/
+Avec les recettes sur le même écran : [Nest Dock](https://lineasy.github.io/nest-cooker/nest-dock/)
 
 Écran tactile pour deux personnes, une moitié chacune. Version de test. Aucun serveur, aucun compte.
 
