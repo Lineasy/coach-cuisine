@@ -11,18 +11,18 @@ input,select{font-family:inherit;font-size:16px;width:100%;min-height:44px;paddi
 input[type=checkbox]{width:24px;min-height:24px;vertical-align:middle;margin-right:8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 button,a.b{display:block;width:100%;font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;min-height:52px;border:1px solid #263038;border-radius:14px;background:#000;color:#e6edf3;margin-top:10px;padding:16px;text-align:center;text-decoration:none}
-#cast{border-color:#00e5ff;background:#00252b;color:#a6f5ff;font-size:20px}[hidden]{display:none!important}#msg{min-height:24px;font-weight:600}
+#cast{border-color:#00e5ff;background:#00252b;color:#a6f5ff;font-size:20px}#save.new{border-color:#00e5ff}#save.new #dl{border-color:#00e5ff;background:#00252b;color:#a6f5ff}[hidden]{display:none!important}#msg{min-height:24px;font-weight:600}
 </style></head><body><main>
-<h1>Suivi de vie</h1><p>Règle les deux profils, puis envoie l’écran sur la Nest Hub. Les objectifs se gèrent ensuite sur l’écran. Ouvre cette page dans Chrome, sur le même Wi-Fi. Version 8.</p>
+<h1>Suivi de vie</h1><p>Règle les deux profils, puis envoie l’écran sur la Nest Hub. Les objectifs se gèrent ensuite sur l’écran. Ouvre cette page dans Chrome, sur le même Wi-Fi. Version 9.</p>
 <button id="cast">Lancer sur la Nest Hub</button><p id="msg" role="status"></p>
 <label><input type="checkbox" id="force">Ancien mode d’affichage, seulement si l’écran reste vide (les boutons n’y marchent pas)</label>
 <label id="rl" hidden><input type="checkbox" id="restore">Remettre aussi ma sauvegarde sur la Nest Hub, si elle a perdu l’historique</label>
-<fieldset><h2>Sauvegarde</h2><p id="bkinfo"></p><button id="dl" hidden>Télécharger le fichier</button><button id="up">Importer un fichier</button><input type="file" id="file" accept=".txt,text/plain" hidden></fieldset>
+<fieldset id="save"><h2>Sauvegarde</h2><p id="bkinfo"></p><button id="dl" hidden>Télécharger le fichier</button><p id="help" hidden>Si rien ne se télécharge, scanne de nouveau et ouvre le lien dans Chrome, pas dans l’app de scan.</p><button id="up">Importer un fichier</button><input type="file" id="file" accept=".txt,text/plain" hidden></fieldset>
 <div id="forms"></div>
 <h2 style="margin-top:28px">Voir sur ce téléphone</h2>
 <a class="b" id="p1">Aperçu du matin</a><a class="b" id="p2">Aperçu du soir</a><button id="copy">Copier l’adresse à afficher</button>
 </main>
-<script src="core.js?v=8"></script>
+<script src="core.js?v=9"></script>
 <script>
 {
 const C = Core, $ = id => document.getElementById(id), K = 'coach-cuisine-reglages';
@@ -45,7 +45,7 @@ else if (/[#&]s=/.test(location.hash)) note = 'Sauvegarde illisible : rescanne l
 const t = m => C.hm(m).padStart(5, '0');
 const f = (id, k, label, type, v, x = '') => `<label><span>${label}</span><input id="${id}-${k}" type="${type}" value="${C.esc(v)}" ${x}></label>`;
 $('forms').innerHTML = ['a', 'b'].map(id => { const p = cfg[id]; return `<fieldset id="${id}"><h2>${id === 'a' ? 'Moitié gauche' : 'Moitié droite'}</h2>${f(id, 'name', 'Prénom', 'text', p.name, 'maxlength="16"')}<div class="two">${f(id, 'wake', 'Réveil', 'time', t(p.wake))}${f(id, 'bed', 'Coucher', 'time', t(p.bed))}</div><div class="two">${f(id, 'raceName', 'Objectif (facultatif)', 'text', p.raceName, 'maxlength="24"')}${f(id, 'raceDate', 'Date', 'date', p.raceDate)}</div><label><input type="checkbox" id="${id}-garmin" ${p.garmin ? 'checked' : ''}>A une Garmin qui donne le statut VFC</label></fieldset>`; }).join('');
-const url = (x, s) => new URL('hub.html' + (x || '?v=8') + '#c=' + C.encode(cfg) + (s ? '&s=' + s : ''), location.href).href;
+const url = (x, s) => new URL('hub.html' + (x || '?v=9') + '#c=' + C.encode(cfg) + (s ? '&s=' + s : ''), location.href).href;
 function read() {
   const o = {};
   for (const id of ['a', 'b']) { const v = k => $(id + '-' + k).value; o[id] = { name: v('name'), wake: v('wake') ? C.parseHm(v('wake')) : NaN, bed: v('bed') ? C.parseHm(v('bed')) : NaN, raceName: v('raceName'), raceDate: v('raceDate'), garmin: $(id + '-garmin').checked }; }
@@ -56,10 +56,13 @@ function read() {
 $('forms').addEventListener('input', read); read();
 function showBk() {
   const days = bk ? ['a', 'b'].flatMap(p => Object.keys(bk.log[p])).sort() : [], fr = k => k.split('-').reverse().join('/'), txt = bk ? C.pack(bk)[0] : '';
-  $('bkinfo').textContent = (note ? note + ' ' : '') + (days.length ? `Sur ce téléphone : du ${fr(days[0])} au ${fr(days[days.length - 1])}, ${(txt.length / 1000).toFixed(1).replace('.', ',')} ko.` : 'Rien encore. Sur la Nest Hub : Objectifs, puis Sauvegarder, et scanne le code.');
-  $('dl').hidden = $('rl').hidden = !days.length;
+  $('bkinfo').textContent = (note ? note + ' ' : '') + (days.length ? `Sur ce téléphone : du ${fr(days[0])} au ${fr(days[days.length - 1])}, ${(txt.length / 1000).toFixed(1).replace('.', ',')} ko.` : bk ? 'Tes objectifs et réglages sont enregistrés. Aucune journée notée pour l’instant.' : 'Rien encore. Sur la Nest Hub : Objectifs, puis Sauvegarder, et scanne le code.');
+  $('dl').hidden = $('help').hidden = $('rl').hidden = !bk;
 }
-showBk(); addEventListener('hashchange', () => location.reload());
+showBk();
+/* Arrivée par un scan : la sauvegarde passe tout en haut. */
+if (note) { $('save').classList.add('new'); document.querySelector('h1').after($('save')); }
+addEventListener('hashchange', () => location.reload());
 $('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([C.pack(bk)[0]], { type: 'text/plain' })); a.download = 'suivi-de-vie-' + C.key(new Date()) + '.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
 $('up').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; note = f.size > 2e6 ? 'Ce fichier est trop gros pour être une sauvegarde.' : receive(await f.text(), false); try { sessionStorage.setItem('note', note); } catch (x) {} location.reload(); };

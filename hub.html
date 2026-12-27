@@ -67,7 +67,7 @@ touch-controls{display:none!important;pointer-events:none!important}
 <footer><span id="clock"></span><span id="bk"></span><span id="diag"></span></footer>
 <div id="ov" role="dialog" aria-modal="true"></div>
 <div id="kb" role="dialog" aria-modal="true" aria-label="Clavier"><label><span id="kblab"></span><input id="kbname" autocomplete="off" spellcheck="false"></label></div>
-<script src="core.js?v=8"></script>
+<script src="core.js?v=9"></script>
 <script>
 {
 const C = Core, q = new URLSearchParams(location.search), demo = !!window.DEMO || q.has('demo');
@@ -209,7 +209,7 @@ function qrSvg(text) {
 }
 function backup(v) {
   if (!v.parts) { v.parts = demo ? [''] : C.pack(state, v.all ? '' : state.bk || '', 750); v.n = 0; v.svg = []; }
-  if (window.qrcode && !v.svg[v.n]) v.svg[v.n] = qrSvg(demo ? 'Aperçu : ceci n’est pas une vraie sauvegarde.' : new URL('./', location.href).href.split(/[?#]/)[0] + '#s=' + v.parts[v.n]);
+  if (window.qrcode && !v.svg[v.n]) v.svg[v.n] = qrSvg(demo ? 'Aperçu : ceci n’est pas une vraie sauvegarde.' : new URL('./', location.href).href.split(/[?#]/)[0] + '?v=9#s=' + v.parts[v.n]);
   const many = v.parts.length > 1, end = v.n === v.parts.length - 1;
   return `<div class="bar"><h1>Sauvegarde</h1>${btn('close', 'Fermer')}</div><div class="bk"><div><p>Scanne ce code avec l’appareil photo du téléphone, puis ouvre le lien. Les deux profils sont compris.</p>
 <p class="soft">${v.all || !state.bk ? 'Tout l’historique.' : 'Ce qui est nouveau depuis le ' + state.bk.split('-').reverse().join('/') + '.'}${demo ? ' Aperçu : code d’exemple.' : ''}</p>
@@ -364,7 +364,7 @@ function beat() {
 }
 function diag() {
   if (demo) return;
-  $('diag').textContent = `v8, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${castState ? ', ' + castState : ''}${lost ? ', ' + lost : ''}`;
+  $('diag').textContent = `v9, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${castState ? ', ' + castState : ''}${lost ? ', ' + lost : ''}`;
   const age = state.bk ? Math.max(0, C.daysTo(C.key(now()), C.unkey(state.bk)) - 1) : null;
   $('bk').textContent = age === null ? 'Aucune sauvegarde (Objectifs › Sauvegarder)' : age > 13 ? `Sauvegarde : ${age} j, à refaire` : age ? `Sauvegarde : il y a ${age} j` : 'Sauvegarde : aujourd’hui';
 }
