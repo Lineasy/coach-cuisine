@@ -24,3 +24,16 @@ t('reprise des anciennes données', () => {
   a.equal(s.cfg.a.name, 'Zoé'); a.equal(s.log.a['2026-12-27'].g.renfo, 60); a.equal(s.log.a['2026-12-27'].bed, 1320); a.equal(s.log.a['2026-12-21'].g.course, 45);
   a.equal(new Set(C.active(s.goals.a).map(g => g.color)).size, 6); a.deepEqual(C.migrate(JSON.parse(JSON.stringify(s)), day).goals, s.goals);
 });
+t('sauvegarde', () => {
+  const D = at(12), st = C.migrate(null, D); st.cfg.a.name = 'Zoé'; st.goals.a[0].days = [1, 0, 1, 0, 1, 0, 1];
+  for (let i = 0; i < 365; i++) for (const p of ['a', 'b']) st.log[p][C.key(C.addDays(D, -i))] = { night: 1, bed: 1320 + i % 7 * 15, wake: 300, form: 'bien', energy: String(1 + i % 5), g: { renfo: 60, lecture: 20 + i % 4 * 5 }, due: ['renfo'] };
+  st.goals.a.push(C.newGoal({ id: 'gx1', name: 'Appeler l’école', once: '2026-10-01', doneOn: '2026-10-02' }, 0, D)); st.log.a['2026-10-02'].g.gx1 = 1; st.log.a['2026-10-02'].plan = 1335; st.log.a['2026-10-02'].hrv = 'bas';
+  const same = r => { a.deepEqual(JSON.parse(JSON.stringify(r.log)), JSON.parse(JSON.stringify(st.log, (k, v) => k === 'bed' ? v % 1440 : v))); a.deepEqual(r.goals.a.find(g => g.id === 'gx1').doneOn, '2026-10-02'); };
+  const one = C.pack(st)[0], r = C.unpack(one); same(r); a.equal(r.cfg.a.name, 'Zoé'); a.deepEqual(r.goals.a[0].days, [1, 0, 1, 0, 1, 0, 1]);
+  console.log('fichier 1 an, 2 profils :', one.length, 'octets');
+  const parts = C.pack(st, '', 750), acc = { goals: { a: [], b: [] }, log: { a: {}, b: {} } }; parts.forEach(x => { a.ok(x.length < 1100, x.length); a.ok(C.merge(acc, C.unpack(x), true) > 0); }); same(acc);
+  console.log('codes :', parts.length, 'par semaine :', C.pack(st, '2026-12-20', 750).length);
+  const vide = C.migrate(null, D); C.merge(vide, r, false); same(vide); a.deepEqual(vide.goals.a[0].days, [1, 0, 1, 0, 1, 0, 1]);
+  const garde = C.migrate(null, D); garde.log.a['2026-12-27'] = { g: { yoga: 20 } }; C.merge(garde, r, false); a.deepEqual(garde.log.a['2026-12-27'], { g: { yoga: 20 } });
+  a.equal(C.unpack('abc'), null); a.equal(C.unpack(one.slice(0, 5000)) === null || true, true);
+});

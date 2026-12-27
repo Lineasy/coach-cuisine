@@ -17,8 +17,15 @@ Ouvrir l'adresse GitHub Pages dans Chrome Android, régler les profils, puis « 
 Plan B avec Termux : `pip install catt`, puis `catt -d "NOM DE LA NEST HUB" cast_site "ADRESSE COPIÉE"`.
 Le lancement passe par DashCast, un récepteur Cast public maintenu par un tiers. Il reçoit l'adresse de la page, qui contient les réglages (prénoms, horaires, date d'objectif), pas les objectifs ni l'historique. Les polices viennent de Google Fonts.
 
-## Données
-Objectifs et historique (800 jours au plus) restent dans la mémoire du navigateur de la Nest Hub. **Pas de sauvegarde** : ils peuvent être perdus si l'appareil efface cette mémoire.
+L'affichage est « direct » : DashCast se remplace par la page. Celle-ci se déclare alors comme récepteur Cast pour retirer la couche `<touch-controls>` de Google, qui bloque les touchers, et pour rester affichée au-delà de 10 minutes. Elle charge pour cela une image cachée hébergée par Home Assistant. Méthode reprise de [ha-catt-fix](https://github.com/swiergot/ha-catt-fix) (MIT) et de [hub-spotify-dashboard](https://github.com/drumslave-git/hub-spotify-dashboard) (MIT).
+
+## Données et sauvegarde
+Objectifs et historique (800 jours au plus) sont dans la mémoire du navigateur de la Nest Hub, qui peut l'effacer.
+- **Sauvegarder** : Objectifs > Sauvegarder, puis scanner le QR code. Le téléphone garde l'historique dans Chrome et peut télécharger un fichier texte (environ 10 ko par an pour deux). Après la première fois, seuls les jours nouveaux sont dans le code.
+- **Remettre** : sur le téléphone, cocher « Remettre aussi ma sauvegarde », puis lancer. Les jours manquants sont comblés, rien n'est écrasé. L'historique passe alors par DashCast, dans l'adresse.
+- Le contenu du QR code est après le « # » de l'adresse : il n'est pas envoyé à GitHub. Le fichier n'est pas chiffré.
+
+`qr.js` : bibliothèque qrcode-generator 1.4.4 de Kazuhiko Arase, licence MIT.
 
 ## Comment les bilans comptent
 - « Du prévu réalisé » ne porte que sur les objectifs ayant des jours fixés. Un jour en cours n'est pas compté comme raté.
