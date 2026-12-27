@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Coach de cuisine</title>
+<meta name="claude:search" content="Écran de cuisine pour deux personnes, pensé pour une Nest Hub. Chaque moitié pose deux ou trois questions le matin et affiche un feu vert, orange ou rouge avec la séance du jour, puis le soir un bilan rapide et un compte à rebours avant le coucher. Tableau de bord d'habitudes, de sommeil et d'entraînement.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#0b0f12;color:#fff;font:18px/1.35 Roboto,"Google Sans",system-ui,sans-serif;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+main{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:0}
+section{padding:20px 26px 16px;display:flex;flex-direction:column;overflow:hidden;--b:rgba(255,255,255,.16)}
+#a{background:#14506e}#b{background:#6a2c55}
+#a.soir{background:#0b2433}#b.soir{background:#2c1225}
+section.vert{background:#0d6b3e!important}section.orange{background:#f2a51f!important;color:#1c1300;--b:rgba(0,0,0,.14)}section.rouge{background:#a3231b!important}
+header{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin-bottom:10px}
+header b{font-size:26px}
+h2{font-size:32px;line-height:1.1;margin:6px 0 14px;font-weight:600}
+p{margin:0 0 8px}
+.big{font-size:64px;line-height:1;font-weight:700;margin:4px 0 10px;overflow-wrap:anywhere}
+.mid{font-size:24px;line-height:1.25}
+button{font-family:inherit;font-weight:600;font-size:20px;line-height:1.15;color:inherit;background:var(--b);border:0;border-radius:14px;min-height:60px;padding:8px 14px;cursor:pointer}
+button:active{opacity:.6}button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.go{background:#fff;color:#10242f}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opts.five{grid-template-columns:repeat(5,1fr)}.opts button{min-height:84px;font-size:22px}
+.step{display:grid;grid-template-columns:1fr 64px 108px 64px;align-items:center;gap:10px;margin-bottom:14px;font-size:20px}
+.step strong{font-size:36px;text-align:center}.step button{font-size:30px;min-height:64px}
+.end{margin-top:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;padding-top:10px}
+.end button{min-height:52px;font-size:17px}
+.dots{display:flex;gap:8px;margin:10px 0}.dots i{width:34px;height:34px;border-radius:50%;border:3px solid currentColor;opacity:.35}.dots .y{background:currentColor;opacity:1}.dots .n{opacity:1}
+.sess{display:block;width:100%;text-align:left;font-size:30px;padding:10px 16px;margin-bottom:10px}
+.on{background:#fff;color:#10242f}
+footer{height:30px;flex:none;padding:0 26px;display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#b9c4cb}
+#demo{display:none;gap:8px;padding:8px 26px;align-items:center;font-size:15px;flex-wrap:wrap}
+#demo button{min-height:44px;font-size:16px;background:#26323a}#demo .on{background:#fff}
+@media(max-width:760px){html,body{height:auto}main{display:block}section{padding:20px 16px;min-height:430px}footer{height:auto;padding:10px 16px;flex-wrap:wrap}#demo{padding:10px 16px}#a.big{font-size:52px}.step{grid-template-columns:1fr 56px 92px 56px}.step strong{font-size:30px}}
+</style></head><body>
+<div id="demo"><span>Aperçu avec des données d’exemple :</span><button data-t="05:05">Matin</button><button data-t="14:00">Journée</button><button data-t="21:10">Soir</button></div>
+<main><section id="a"></section><section id="b"></section></main>
+<footer><span id="clock"></span><span id="diag"></span></footer>
+<script src="core.js"></script>
+<script>
+{
+const C = Core, q = new URLSearchParams(location.search), demo = !!window.DEMO || q.has('demo');
+const $ = id => document.getElementById(id), started = Date.now(), K = 'coach-cuisine-v1';
+let shift = 0, memOK = true, state = { cfg: C.clean(null), log: { a: {}, b: {} } }, ui = { a: {}, b: {} }, last = {};
+const now = () => new Date(Date.now() + shift);
+const setTime = s => { const d = new Date(), t = C.parseHm(s); shift = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, t) - d; };
+
+if (!demo) {
+  try {
+    const s = JSON.parse(localStorage.getItem(K) || 'null');
+    if (s) state = { sent: s.sent, cfg: C.clean(s.cfg), log: { a: (s.log || {}).a || {}, b: (s.log || {}).b || {} } };
+  } catch (e) { memOK = false; }
+}
+const h = /[#&]c=([\w-]+)/.exec(location.hash), sent = h && C.decode(h[1]);
+/* Réglages venus du téléphone : appliqués une seule fois, pour garder les séances changées sur l'écran. */
+if (sent && state.sent !== h[1]) { state.cfg = sent; state.sent = h[1]; }
+if (demo) {
+  if (!sent) {
+    Object.assign(state.cfg.a, { snack: 'Shake + banane', week: ['Muscu', 'Course', 'Muay Thai', 'Course', 'Muscu', 'Course', 'Muscu'] });
+    Object.assign(state.cfg.b, { week: ['Mobilité', 'Muscu', 'Repos', 'Course', 'Muscu', 'Repos', 'Course'] });
+  }
+  for (const id of ['a', 'b']) for (let i = 1; i < 7; i++) {
+    const p = state.cfg[id], off = (id === 'a' ? [10, 20, 75, 0, 15, 25] : [50, 10, 0, 20, 90, 15])[i - 1];
+    state.log[id][C.key(C.addDays(new Date(), -i))] = { night: 1, bed: p.bed + off, wake: p.wake, form: 'bien' };
+  }
+}
+if (q.get('t')) setTime(q.get('t')); else if (window.DEMO) setTime('05:05');
+
+function save() {
+  if (demo) return;
+  for (const id of ['a', 'b']) for (const k of Object.keys(state.log[id]).sort().slice(0, -90)) delete state.log[id][k];
+  try { localStorage.setItem(K, JSON.stringify(state)); } catch (e) { memOK = false; }
+}
+const ctx = id => { const p = state.cfg[id], day = C.logicalDay(now(), p), k = C.key(day); return { p, day, k, l: state.log[id][k] || (state.log[id][k] = {}) }; };
+const btn = (act, label, cls) => `<button data-do="${act}" class="${cls || ''}">${label}</button>`;
+const stepper = (f, label, v) => `<div class="step"><span>${label}</span>${btn(f + ':-15', '−')}<strong>${C.hm(v)}</strong>${btn(f + ':15', '+')}</div>`;
+const sess = (s, act) => btn(act, s || 'Choisir la séance', 'sess');
+const race = (p, day) => { const n = C.daysTo(p.raceDate, day); return p.raceName && n >= 0 && n !== null ? `<p class="mid">${C.esc(p.raceName)} : ${n === 0 ? 'c’est aujourd’hui' : 'J-' + n}</p>` : ''; };
+const dots = (id, p, day) => {
+  const r = C.regularity(state.log[id], p, day);
+  return `<div class="dots" role="img" aria-label="${r.ok} nuits régulières sur ${r.known}">${r.nights.map(x => `<i class="${x === true ? 'y' : x === false ? 'n' : ''}"></i>`).join('')}</div><p>${r.known ? `${r.ok} nuit${r.ok > 1 ? 's' : ''} sur ${r.known} à ± 30 min de ${C.hm(p.bed)} – ${C.hm(p.wake)}` : 'Régularité : elle s’affichera dès ta première nuit notée'}</p>`;
+};
+
+const views = {
+  matin(id, { p, day, l }) {
+    if (!l.night) {
+      const u = ui[id]; if (u.bed == null) { u.bed = p.bed; u.wake = p.wake; }
+      return `<h2>Ta nuit ?</h2>${stepper('bed', 'Endormi vers', u.bed)}${stepper('wake', 'Réveillé vers', u.wake)}<div class="end"><span class="mid">${C.dur(C.slept(u))} de sommeil</span>${btn('night', 'Valider', 'go')}</div>`;
+    }
+    if (!l.form) return `<h2>Tu te sens comment ?</h2><div class="opts">${btn('form=bien', 'En forme')}${btn('form=moyen', 'Moyen')}${btn('form=vide', 'Vidé')}${btn('form=mal', 'Malade ou douleur')}</div>`;
+    if (p.garmin && !l.hrv && l.form !== 'mal') return `<h2>Statut VFC sur ta Garmin ?</h2><div class="opts">${btn('hrv=ok', 'Équilibré')}${btn('hrv=bas', 'Bas ou déséquilibré')}${btn('hrv=na', 'Pas regardé')}</div>`;
+    const r = C.readiness(l), s = C.session(p, day);
+    return `<p class="mid">Feu ${r.color}</p>${sess(s, 'cycle:0')}<h2>${C.advice(r, s)}</h2><p>Pourquoi : ${r.why.join(', ')}.</p>${p.snack && !r.sick && s !== 'Repos' ? `<p class="mid">Avant : ${C.esc(p.snack)}</p>` : ''}${race(p, day)}<div class="end"><span>Conseil, pas un ordre.</span>${btn('redo', 'Corriger')}</div>`;
+  },
+  jour(id, { p, day, l }) {
+    const s = C.session(p, day);
+    return `${sess(s, 'cycle:0')}${s && s !== 'Repos' ? btn(l.done === 'oui' ? 'done=' : 'done=oui', l.done === 'oui' ? 'Séance faite' : 'Marquer la séance faite', l.done === 'oui' ? 'on' : '') : ''}${dots(id, p, day)}${race(p, day)}<div class="end"><span class="mid">Coucher ce soir : ${C.hm(l.plan == null ? p.bed : l.plan)}</span></div>`;
+  },
+  soir(id, { p, day, l }) {
+    const plan = l.plan == null ? p.bed : l.plan, left = C.gap(plan, C.mins(now()));
+    if (left < -120) return `<h2>Bonne nuit</h2><p class="mid">Réveil à ${C.hm(p.wake)}</p>`;
+    const top = `<p>${left > 0 ? 'Au lit dans' : left === 0 ? 'C’est l’heure' : 'Heure dépassée de'}</p><div class="big">${left === 0 ? C.hm(plan) : C.dur(left)}</div>`;
+    if (!l.done) return `${top}<h2>Séance faite ?</h2><div class="opts" style="grid-template-columns:repeat(3,1fr)">${btn('done=oui', 'Oui')}${btn('done=non', 'Non')}${btn('done=repos', 'Repos')}</div>`;
+    if (!l.prot) return `${top}<h2>Assez de protéines ?</h2><div class="opts" style="grid-template-columns:repeat(3,1fr)">${btn('prot=oui', 'Oui')}${btn('prot=bof', 'À peu près')}${btn('prot=non', 'Non')}</div>`;
+    if (!l.energy) return `${top}<h2>Ton énergie aujourd’hui ?</h2><div class="opts five">${[1, 2, 3, 4, 5].map(n => btn('energy=' + n, n)).join('')}</div><p style="margin-top:8px">1 = à plat, 5 = au top</p>`;
+    const t = C.addDays(day, 1), pr = l.prep || {};
+    return `${top}${stepper('plan', 'Coucher prévu', plan)}<p>Demain, réveil ${C.hm(p.wake)}, soit ${C.dur(C.mod(p.wake - plan))} au lit</p>${sess(C.session(p, t), 'cycle:1')}<div class="opts">${btn('prep:bag', pr.bag ? 'Affaires prêtes' : 'Préparer les affaires', pr.bag ? 'on' : '')}${btn('prep:food', pr.food ? 'Collation prête' : 'Préparer la collation', pr.food ? 'on' : '')}</div><div class="end"><span></span>${btn('redoEve', 'Corriger le bilan')}</div>`;
+  }
+};
+function draw() {
+  for (const id of ['a', 'b']) {
+    const c = ctx(id), ph = C.phase(now(), c.p), complete = c.l.night && c.l.form && (!c.p.garmin || c.l.hrv || c.l.form === 'mal');
+    const cls = ph + (ph === 'matin' && complete ? ' ' + C.readiness(c.l).color : '');
+    const html = `<header><b>${C.esc(c.p.name)}</b></header>` + views[ph](id, c);
+    if (last[id] !== cls + html) { last[id] = cls + html; $(id).className = cls; $(id).innerHTML = html; }
+  }
+  const d = now();
+  $('clock').textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + C.hm(C.mins(d));
+  document.querySelectorAll('#demo button').forEach(b => b.classList.toggle('on', C.phase(new Date(2026, 0, 1, 0, C.parseHm(b.dataset.t)), state.cfg.a) === C.phase(d, state.cfg.a)));
+}
+$('demo').style.display = demo ? 'flex' : 'none';
+$('demo').addEventListener('click', e => { if (e.target.dataset.t) { setTime(e.target.dataset.t); draw(); } });
+for (const id of ['a', 'b']) $(id).addEventListener('click', e => {
+  const b = e.target.closest('[data-do]'); if (!b) return;
+  const act = b.dataset.do, { p, day, l } = ctx(id), u = ui[id];
+  let m;
+  if (act === 'night') { Object.assign(l, { night: 1, bed: u.bed, wake: u.wake }); ui[id] = {}; }
+  else if (act === 'redo') { ui[id] = { bed: l.bed, wake: l.wake }; delete l.night; delete l.form; delete l.hrv; }
+  else if (act === 'redoEve') { delete l.done; delete l.prot; delete l.energy; }
+  else if ((m = /^(\w+)=(.*)$/.exec(act))) { if (m[2]) l[m[1]] = m[2]; else delete l[m[1]]; }
+  else if ((m = /^cycle:(\d)$/.exec(act))) { const i = (C.addDays(day, +m[1]).getDay() + 6) % 7, L = C.SESSIONS; p.week[i] = L[(L.indexOf(p.week[i]) + 1) % L.length]; }
+  else if ((m = /^prep:(\w+)$/.exec(act))) { l.prep = l.prep || {}; l.prep[m[1]] = !l.prep[m[1]]; }
+  else if ((m = /^plan:(-?\d+)$/.exec(act))) l.plan = C.mod((l.plan == null ? p.bed : l.plan) + +m[1]);
+  else if ((m = /^(bed|wake):(-?\d+)$/.exec(act))) u[m[1]] = C.mod(u[m[1]] + +m[2]);
+  save(); draw();
+});
+/* Diagnostic de la phase de test : combien de temps l'écran reste-t-il affiché ? */
+let prev = null;
+if (!demo) try { prev = JSON.parse(localStorage.getItem(K + '-vu') || 'null'); } catch (e) {}
+function beat() {
+  draw();
+  if (demo) return;
+  const m = Math.floor((Date.now() - started) / 6e4);
+  try { localStorage.setItem(K + '-vu', JSON.stringify({ m })); } catch (e) { memOK = false; }
+  $('diag').textContent = `Test : affiché depuis ${m} min${prev ? `, fois d’avant ${prev.m} min` : ''}, mémoire ${memOK ? 'OK' : 'indisponible'}`;
+}
+save(); beat(); setInterval(beat, 15000);
+}
+</script></body></html>

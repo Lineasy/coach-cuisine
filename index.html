@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Lancer le coach</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#10242f;font:16px/1.5 Roboto,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 48px}h1{font-size:32px;line-height:1.1;margin:8px 0}h2{font-size:22px;margin:0 0 10px}
+fieldset{border:0;margin:20px 0 0;padding:16px;border-radius:16px;color:#fff}#a{background:#14506e}#b{background:#6a2c55}
+label{display:block;margin:10px 0}label span{display:block}
+input,select{font-family:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:10px;background:#fff;color:#10242f}
+input[type=checkbox]{width:24px;min-height:24px;vertical-align:middle;margin-right:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button,a.b{display:block;width:100%;font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;min-height:52px;border:0;border-radius:14px;background:#e4eaee;color:#10242f;margin-top:10px;padding:16px;text-align:center;text-decoration:none}
+#cast{background:#0d6b3e;color:#fff;font-size:20px}#msg{min-height:24px;font-weight:600}
+</style></head><body><main>
+<h1>Coach de cuisine</h1><p>Règle les deux profils, puis envoie l’écran sur la Nest Hub. Ouvre cette page dans Chrome, sur le même Wi-Fi.</p>
+<button id="cast">Lancer sur la Nest Hub</button><p id="msg" role="status"></p>
+<label><input type="checkbox" id="force">Autre mode d’affichage, à essayer si l’écran reste vide ou se coupe</label>
+<div id="forms"></div>
+<h2 style="margin-top:28px">Voir sur ce téléphone</h2>
+<a class="b" id="p1">Aperçu du matin</a><a class="b" id="p2">Aperçu du soir</a><button id="copy">Copier l’adresse à afficher</button>
+</main>
+<script src="core.js"></script>
+<script>
+{
+const C = Core, $ = id => document.getElementById(id), K = 'coach-cuisine-reglages', J = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+let cfg = C.clean(null);
+try { cfg = C.clean(JSON.parse(localStorage.getItem(K))); } catch (e) {}
+const t = m => C.hm(m).padStart(5, '0');
+const f = (id, k, label, type, v, x = '') => `<label><span>${label}</span><input id="${id}-${k}" type="${type}" value="${C.esc(v)}" ${x}></label>`;
+$('forms').innerHTML = ['a', 'b'].map(id => { const p = cfg[id]; return `<fieldset id="${id}"><h2>${id === 'a' ? 'Moitié gauche' : 'Moitié droite'}</h2>${f(id, 'name', 'Prénom', 'text', p.name, 'maxlength="16"')}<div class="two">${f(id, 'wake', 'Réveil', 'time', t(p.wake))}${f(id, 'bed', 'Coucher', 'time', t(p.bed))}</div>${f(id, 'snack', 'Avant la séance (facultatif)', 'text', p.snack, 'maxlength="60" placeholder="Shake + banane"')}<div class="two">${f(id, 'raceName', 'Objectif (facultatif)', 'text', p.raceName, 'maxlength="24"')}${f(id, 'raceDate', 'Date', 'date', p.raceDate)}</div><label><input type="checkbox" id="${id}-garmin" ${p.garmin ? 'checked' : ''}>A une Garmin qui donne le statut VFC</label><div class="two">${J.map((j, i) => `<label><span>${j}</span><select id="${id}-w${i}"><option value="">À choisir</option>${C.SESSIONS.map(s => `<option ${p.week[i] === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>`).join('')}</div></fieldset>`; }).join('');
+const url = x => new URL('hub.html' + (x || '') + '#c=' + C.encode(cfg), location.href).href;
+function read() {
+  const o = {};
+  for (const id of ['a', 'b']) { const v = k => $(id + '-' + k).value; o[id] = { name: v('name'), wake: v('wake') ? C.parseHm(v('wake')) : NaN, bed: v('bed') ? C.parseHm(v('bed')) : NaN, snack: v('snack'), raceName: v('raceName'), raceDate: v('raceDate'), garmin: $(id + '-garmin').checked, week: J.map((_, i) => v('w' + i)) }; }
+  cfg = C.clean(o);
+  try { localStorage.setItem(K, JSON.stringify(cfg)); } catch (e) {}
+  $('p1').href = url('?demo=1&t=' + t(cfg.a.wake)); $('p2').href = url('?demo=1&t=' + t(cfg.a.bed - 50));
+}
+$('forms').addEventListener('input', read); read();
+const say = s => { $('msg').textContent = s; };
+$('copy').onclick = () => navigator.clipboard.writeText(url()).then(() => say('Adresse copiée.'), () => say('Copie refusée par le navigateur.'));
+
+/* DashCast : récepteur Cast public. Identifiants vérifiés dans le code de pychromecast. */
+const APP = '84912283', NS = 'urn:x-cast:com.madmod.dashcast';
+let ready = false;
+window.__onGCastApiAvailable = ok => {
+  if (!ok) return;
+  cast.framework.CastContext.getInstance().setOptions({ receiverApplicationId: APP, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+  ready = true;
+};
+$('cast').onclick = async () => {
+  if (location.protocol !== 'https:') return say('Il faut ouvrir cette page par son adresse https (GitHub Pages).');
+  if (!ready) return say('Chrome ne propose pas Cast ici. Vérifie que tu es dans Chrome, puis recharge la page.');
+  const ctx = cast.framework.CastContext.getInstance(), force = $('force').checked;
+  try {
+    say('Choisis la Nest Hub…');
+    if (!ctx.getCurrentSession()) await ctx.requestSession();
+    await ctx.getCurrentSession().sendMessage(NS, { url: url(), force, reload: false, reload_time: 0 });
+    say('Envoyé. Regarde la Nest Hub.');
+  } catch (e) { say(e === 'cancel' ? 'Annulé.' : 'Échec : ' + (e && (e.description || e.message || e.code) || e)); }
+};
+}
+</script>
+<script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
+</body></html>
