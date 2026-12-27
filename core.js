@@ -132,7 +132,86 @@
   }
   const encode = c => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(c)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const decode = s => { try { return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))))); } catch (e) { return null; } };
+  /* ---------- Sauvegarde compacte : une dizaine d'octets par jour et par personne ---------- */
+  const E0 = Date.UTC(2020, 0, 1), dn = k => { if (!k) return 0; const [y, m, d] = k.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - E0) / 864e5); };
+  const nd = n => n > 0 && n < 40000 ? new Date(E0 + n * 864e5).toISOString().slice(0, 10) : '';
+  const FORMS = ['', 'bien', 'moyen', 'vide', 'mal'], HRV = ['', 'ok', 'bas', 'na'];
+  const filled = l => !!(l && (l.night || l.form || l.energy || l.plan != null || Object.keys(l.g || {}).length));
+  const def = g => { const a = [g.id, g.name, g.mode === 'min' ? 1 : 0, g.target || 0, g.days.reduce((t, x, i) => t | (x ? 1 << i : 0), 0), g.color, dn(g.since), dn(g.off), dn(g.once), dn(g.doneOn)]; while (!a[a.length - 1]) a.pop(); return a; };
+  const undef = a => {
+    if (!Array.isArray(a) || !/^\w{1,24}$/.test(a[0])) return null;
+    const n = (i, max) => Math.min(max, Math.max(0, Math.round(+a[i]) || 0)), g = { id: a[0], name: String(a[1] || '').slice(0, 40) || 'Sans nom', mode: a[2] ? 'min' : 'ok', target: n(3, 600), days: [0, 1, 2, 3, 4, 5, 6].map(i => n(4, 127) >> i & 1), color: n(5, COLORS.length - 1), since: nd(n(6, 39999)) || '2020-01-02', off: nd(n(7, 39999)) };
+    if (n(8, 39999)) g.once = nd(n(8, 39999)); if (n(9, 39999)) g.doneOn = nd(n(9, 39999));
+    return g;
+  };
+  const utf = s => new TextEncoder().encode(s), b64 = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  function packOne(st, list, first) {
+    const P = ['a', 'b'], need = { a: new Set(), b: new Set() }, by = {};
+    for (const p of P) { by[p] = new Map(st.goals[p].map(g => [g.id, g])); if (first) for (const g of st.goals[p]) if (!g.once || !g.doneOn) need[p].add(g.id); }
+    for (const e of list) for (const id of Object.keys(e.l.g || {}).concat(e.l.due || [])) if (by[e.p].has(id)) need[e.p].add(id);
+    const ids = P.map(p => [...need[p]]), h = { i: ids, d: P.map((p, i) => ids[i].map(x => by[p].get(x)).filter(g => first || g.once).map(def)) };
+    if (first) h.c = P.map(p => { const c = st.cfg[p]; return [c.name, c.wake, c.bed, +c.garmin, c.raceName, c.raceDate]; });
+    const hb = utf(JSON.stringify(h)), o = [1, hb.length >> 8, hb.length & 255, ...hb];
+    for (const { p, k, l } of list) {
+      const pi = P.indexOf(p), T = ids[pi], n = dn(k), g = l.g || {}, w = Math.ceil(T.length / 8);
+      const mask = f => { for (let j = 0; j < w; j++) { let b = 0; for (let i = 0; i < 8; i++) if (T[j * 8 + i] && f(T[j * 8 + i])) b |= 1 << i; o.push(b); } };
+      o.push(pi << 7 | n >> 8, n & 255, (l.night ? 1 : 0) | Math.max(0, FORMS.indexOf(l.form || '')) << 1 | (+l.energy || 0) << 4, Math.max(0, HRV.indexOf(l.hrv || '')) | (l.plan != null ? 4 : 0));
+      if (l.night) o.push(l.bed >> 4, (l.bed & 15) << 4 | l.wake >> 8, l.wake & 255);
+      if (l.plan != null) o.push(l.plan >> 8, l.plan & 255);
+      mask(x => g[x]); mask(x => (l.due || []).includes(x));
+      for (const x of T) if (g[x]) o.push(g[x] < 5 ? 0 : Math.min(255, Math.round(g[x] / 5)));
+    }
+    return b64(o);
+  }
+  /* Découpe en morceaux autonomes d'au plus `limit` octets, du plus récent au plus ancien. */
+  function pack(st, from, limit) {
+    const all = []; for (const p of ['a', 'b']) for (const k of Object.keys(st.log[p])) if (k >= (from || '') && filled(st.log[p][k])) all.push({ p, k, l: st.log[p][k] });
+    all.sort((x, y) => x.k < y.k ? 1 : x.k > y.k ? -1 : 0);
+    if (!limit) return [packOne(st, all, true)];
+    const once = { a: {}, b: {} }; for (const p of ['a', 'b']) for (const g of st.goals[p]) if (g.once) once[p][g.id] = utf(JSON.stringify(def(g))).length + g.id.length + 4;
+    const out = []; let i = 0;
+    do {
+      const first = !out.length, L = []; let size = packOne(st, [], first).length * .75 + (first ? 0 : 130);
+      while (i < all.length) { const e = all[i], ids = Object.keys(e.l.g || {}), c = 13 + ids.length + ids.reduce((t, x) => t + (once[e.p][x] || 0), 0); if (L.length && size + c > limit) break; size += c; L.push(e); i++; }
+      out.push(packOne(st, L, first));
+    } while (i < all.length);
+    return out;
+  }
+  function unpack(s) {
+    try {
+      const B = Uint8Array.from(atob(String(s).trim().replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      if (B[0] !== 1) return null;
+      let i = 3 + (B[1] << 8 | B[2]); const h = JSON.parse(new TextDecoder().decode(B.slice(3, i))), P = ['a', 'b'], st = { goals: { a: [], b: [] }, log: { a: {}, b: {} } };
+      const T = P.map((p, x) => h.i[x].map(v => { if (!/^\w{1,24}$/.test(v)) throw 0; return v; }));
+      P.forEach((p, x) => { st.goals[p] = h.d[x].map(undef).filter(Boolean); });
+      if (h.c) st.cfg = clean({ a: 0, b: 0, ...Object.fromEntries(P.map((p, x) => { const c = h.c[x]; return [p, { name: c[0], wake: c[1], bed: c[2], garmin: c[3], raceName: c[4], raceDate: c[5] }]; })) });
+      while (i < B.length) {
+        const x = B[i] >> 7, k = nd((B[i] & 127) << 8 | B[i + 1]), f = B[i + 2], f2 = B[i + 3], l = {}, t = T[x], w = Math.ceil(t.length / 8); i += 4;
+        if (!k) return null;
+        if (f & 1) { l.night = 1; l.bed = mod(B[i] << 4 | B[i + 1] >> 4); l.wake = mod((B[i + 1] & 15) << 8 | B[i + 2]); i += 3; }
+        if (FORMS[f >> 1 & 7]) l.form = FORMS[f >> 1 & 7]; if (f >> 4) l.energy = String(Math.min(5, f >> 4)); if (f2 & 3) l.hrv = HRV[f2 & 3];
+        if (f2 & 4) { l.plan = mod(B[i] << 8 | B[i + 1]); i += 2; }
+        const on = o => t.filter((_, j) => B[o + (j >> 3)] >> (j & 7) & 1), g = on(i), due = on(i + w); i += 2 * w;
+        if (g.length) { l.g = {}; for (const id of g) l.g[id] = B[i++] * 5 || 1; }
+        l.due = due; if (i > B.length) return null;
+        st.log[P[x]][k] = l;
+      }
+      return st;
+    } catch (e) { return null; }
+  }
+  /* base ← extra. win : extra remplace les jours et objectifs déjà présents (scan sur le téléphone).
+     Sinon extra ne fait que combler les trous (remise sur la Nest Hub). */
+  function merge(base, extra, win) {
+    let added = 0;
+    for (const p of ['a', 'b']) {
+      const L = base.log[p], empty = !Object.keys(L).some(k => filled(L[k]));
+      if (!win && empty && extra.goals[p].length) base.goals[p] = [];
+      for (const g of extra.goals[p]) { const i = base.goals[p].findIndex(x => x.id === g.id); if (i < 0) base.goals[p].push(g); else if (win) base.goals[p][i] = g; }
+      for (const k of Object.keys(extra.log[p])) if (win || !filled(L[k])) { if (!filled(L[k])) added++; L[k] = extra.log[p][k]; }
+    }
+    return added;
+  }
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-  const api = { COLORS, ONCE, MAX, PRESETS, DEFAULTS, DAYS, mod, hm, parseHm, dur, gap, mins, key, unkey, addDays, dow, logicalDay, phase, slept, readiness, daysTo, newGoal, starter, active, freeColor, scheduled, today, progress, range, stats, clean, migrate, encode, decode, esc };
+  const api = { COLORS, ONCE, MAX, PRESETS, DEFAULTS, DAYS, mod, hm, parseHm, dur, gap, mins, key, unkey, addDays, dow, logicalDay, phase, slept, readiness, daysTo, newGoal, starter, active, freeColor, scheduled, today, progress, range, stats, clean, migrate, filled, pack, unpack, merge, encode, decode, esc };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

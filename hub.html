@@ -37,6 +37,8 @@ footer{height:26px;flex:none;padding:0 24px;display:flex;justify-content:space-b
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.opts button{min-height:80px;font-size:20px}.five{grid-template-columns:repeat(5,1fr)}
 h2{font-size:28px;font-weight:500;margin:12px 0 14px;line-height:1.1}
 .end{margin-top:auto;display:flex;gap:10px;justify-content:space-between;align-items:center;padding-top:10px}
+.bk{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:30px;align-items:center}.bk p{margin:0 0 12px;font-size:20px}.qr{height:min(510px,calc(100vh - 86px));display:block;border-radius:8px}
+touch-controls{display:none!important;pointer-events:none!important}
 /* Plein écran : bilan, objectifs, clavier */
 #ov,#kb{position:fixed;inset:0;background:#000;display:none;flex-direction:column;padding:16px 26px;z-index:2;overflow-y:auto}#ov.open,#kb.open{display:flex}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.bar h1{font-size:26px;font-weight:500;margin:0;flex:1;white-space:nowrap}.bar button{min-height:48px;font-size:17px}
@@ -57,15 +59,15 @@ h2{font-size:28px;font-weight:500;margin:12px 0 14px;line-height:1.1}
 #kb input{width:100%;font:500 30px "Space Grotesk",Roboto,sans-serif;padding:8px 0;border:0;border-bottom:1px solid var(--cy);background:none;color:#fff;margin-bottom:6px;outline:0}
 #kb div{display:flex;gap:8px}#kb div button{flex:1;padding:0;min-height:62px;font-size:24px}#kb .wide{font-size:18px}
 @media(max-width:760px){html,body{height:auto}main{display:block}section{padding:14px 16px 20px}section+section{border-left:0;border-top:1px solid var(--line)}.list{overflow:visible}footer{height:auto;padding:10px 16px;flex-wrap:wrap}#demo{padding:8px 16px}
-#ov{padding:14px 16px}.bar h1{flex-basis:100%;white-space:normal}.bar button{flex:1 1 auto;padding:4px 6px;font-size:15px}.bilan{display:block}.fig{grid-template-columns:repeat(3,1fr);margin:10px 0 16px}.fig .num{font-size:34px}.fig .s{font-size:18px}.goals,.edit{grid-template-columns:1fr}.col i{width:70%}
+#ov{padding:14px 16px}.bar h1{flex-basis:100%;white-space:normal}.bar button{flex:1 1 auto;padding:4px 6px;font-size:15px}.bilan{display:block}.fig{grid-template-columns:repeat(3,1fr);margin:10px 0 16px}.fig .num{font-size:34px}.fig .s{font-size:18px}.goals,.edit,.bk{grid-template-columns:1fr}.qr{width:100%;height:auto}.col i{width:70%}
 #kb{padding:16px 6px}#kb div{gap:4px}#kb div button{min-height:50px;font-size:18px;border-radius:9px}#kb .wide{font-size:14px}.step{grid-template-columns:1fr 50px 112px 50px}.step strong{font-size:26px}}
 </style></head><body>
 <div id="demo"><span>Aperçu, données d’exemple :</span><button data-t="05:05">Matin</button><button data-t="14:00">Journée</button><button data-t="21:10">Soir</button></div>
 <main><section id="a"></section><section id="b"></section></main>
-<footer><span id="clock"></span><span id="diag"></span></footer>
+<footer><span id="clock"></span><span id="bk"></span><span id="diag"></span></footer>
 <div id="ov" role="dialog" aria-modal="true"></div>
 <div id="kb" role="dialog" aria-modal="true" aria-label="Clavier"><label><span id="kblab"></span><input id="kbname" autocomplete="off" spellcheck="false"></label></div>
-<script src="core.js?v=6"></script>
+<script src="core.js?v=8"></script>
 <script>
 {
 const C = Core, q = new URLSearchParams(location.search), demo = !!window.DEMO || q.has('demo');
@@ -82,6 +84,10 @@ if (sent && state.sent !== h[1]) {
   for (const id of IDS) if (sent[id].name === C.DEFAULTS[id].name) sent[id].name = state.cfg[id].name;
   state.cfg = sent; state.sent = h[1];
 }
+/* Remise en place d'une sauvegarde envoyée par le téléphone : comble les jours manquants, n'écrase rien. */
+const back = /[#&]s=([\w-]+)/.exec(location.hash), saved = !demo && back && C.unpack(back[1]);
+if (saved) C.merge(state, saved, false);
+if (raw && raw.bk) state.bk = raw.bk;
 if (demo) sample();
 if (q.get('t')) setTime(q.get('t')); else if (window.DEMO) setTime('14:00');
 if (demo && !sent) try { const n = JSON.parse(localStorage.getItem(K + '-apercu') || '{}'); for (const id of IDS) if (n[id]) state.cfg[id].name = String(n[id]).slice(0, 16); } catch (e) {}
@@ -177,7 +183,7 @@ function bilan(v) {
 /* ---------- Objectifs ---------- */
 function manage(v) {
   const goals = C.active(state.goals[v.id]);
-  return `<div class="bar"><h1>Objectifs de ${C.esc(state.cfg[v.id].name)}</h1>${btn('add', 'Ajouter', 'go')}${btn('close', 'Fermer')}</div><div>${goals.map(g => `<div class="row" style="--c:${color(g)}"><button class="t" data-do="edit:${g.id}"><i style="background:var(--c)"></i><span>${C.esc(g.name)}<em>${g.days.some(Boolean) ? (g.days.every(Boolean) ? 'tous les jours' : g.days.map((x, i) => x ? C.DAYS[i] : '').filter(Boolean).join(' ')) : 'libre, sans jour fixe'}${g.mode === 'min' ? ', ' + C.dur(g.target) : ''}</em></span></button><button class="v" data-do="edit:${g.id}">Modifier</button></div>`).join('')}</div>`;
+  return `<div class="bar"><h1>Objectifs de ${C.esc(state.cfg[v.id].name)}</h1>${btn('save', 'Sauvegarder')}${btn('add', 'Ajouter', 'go')}${btn('close', 'Fermer')}</div><div>${goals.map(g => `<div class="row" style="--c:${color(g)}"><button class="t" data-do="edit:${g.id}"><i style="background:var(--c)"></i><span>${C.esc(g.name)}<em>${g.days.some(Boolean) ? (g.days.every(Boolean) ? 'tous les jours' : g.days.map((x, i) => x ? C.DAYS[i] : '').filter(Boolean).join(' ')) : 'libre, sans jour fixe'}${g.mode === 'min' ? ', ' + C.dur(g.target) : ''}</em></span></button><button class="v" data-do="edit:${g.id}">Modifier</button></div>`).join('')}</div>`;
 }
 function add(v) {
   const goals = state.goals[v.id], left = C.PRESETS.filter(p => !goals.some(g => g.id === p.id && !g.off)), room = C.freeColor(goals) >= 0;
@@ -191,6 +197,24 @@ function edit(v) {
 <div class="field"><p>Suivi</p><div class="chips">${btn('mode=ok', 'À cocher', g.mode === 'ok' ? 'on' : '')}${btn('mode=min', 'En durée', g.mode === 'min' ? 'on' : '')}</div>${g.mode === 'min' ? stepper('target', 'Durée visée', C.dur(g.target), 5) : ''}</div></div>
 <div><div class="field"><p>Couleur</p><div class="chips">${C.COLORS.map((c, i) => used.includes(i) ? '' : `<button class="sw ${g.color === i ? 'on' : ''}" style="--c:${c}" data-do="color:${i}" aria-label="Couleur ${i + 1}"><i></i></button>`).join('')}</div></div>
 <div class="field"><p>Arrêter cet objectif garde son historique dans les bilans.</p><div class="chips">${btn('stop', v.sure ? 'Toucher encore pour confirmer' : 'Arrêter cet objectif')}</div></div></div></div>`;
+}
+
+/* ---------- Sauvegarde par QR code ---------- */
+function loadQr() { if (window.qrcode || $('qrjs')) return; const s = document.createElement('script'); s.id = 'qrjs'; s.src = 'qr.js'; s.onload = () => draw(); s.onerror = () => { lost = 'QR indisponible'; s.remove(); diag(); }; document.head.append(s); }
+function qrSvg(text) {
+  const c = qrcode(0, 'L'); c.addData(text, 'Byte'); c.make();
+  const n = c.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (c.isDark(y, x)) { let w = 1; while (x + w < n && c.isDark(y, x + w)) w++; d += `M${x + 4} ${y + 4}h${w}v1h-${w}z`; x += w; }
+  return `<svg class="qr" viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="QR code de sauvegarde"><path fill="#fff" d="M0 0h${n + 8}v${n + 8}h-${n + 8}z"/><path fill="#000" d="${d}"/></svg>`;
+}
+function backup(v) {
+  if (!v.parts) { v.parts = demo ? [''] : C.pack(state, v.all ? '' : state.bk || '', 750); v.n = 0; v.svg = []; }
+  if (window.qrcode && !v.svg[v.n]) v.svg[v.n] = qrSvg(demo ? 'Aperçu : ceci n’est pas une vraie sauvegarde.' : new URL('./', location.href).href.split(/[?#]/)[0] + '#s=' + v.parts[v.n]);
+  const many = v.parts.length > 1, end = v.n === v.parts.length - 1;
+  return `<div class="bar"><h1>Sauvegarde</h1>${btn('close', 'Fermer')}</div><div class="bk"><div><p>Scanne ce code avec l’appareil photo du téléphone, puis ouvre le lien. Les deux profils sont compris.</p>
+<p class="soft">${v.all || !state.bk ? 'Tout l’historique.' : 'Ce qui est nouveau depuis le ' + state.bk.split('-').reverse().join('/') + '.'}${demo ? ' Aperçu : code d’exemple.' : ''}</p>
+${many ? `<h2>Code ${v.n + 1} sur ${v.parts.length}</h2>` : ''}<div class="chips">${many && v.n ? btn('page:-1', 'Précédent') : ''}${end ? btn('scanned', 'C’est scanné', 'go') : btn('page:1', 'Scanné, suivant', 'go')}</div>
+${state.bk && !v.all ? `<div class="chips" style="margin-top:10px">${btn('all', 'Tout exporter')}</div>` : ''}</div>${v.svg[v.n] || '<p class="soft">Préparation du code…</p>'}</div>`;
 }
 
 /* ---------- Rendu et actions ---------- */
@@ -211,7 +235,7 @@ function kids(o, n) {
 function put(id, html) { if (last[id] === html) return; last[id] = html; tpl.innerHTML = html; kids($(id), tpl.content); }
 function draw(only) {
   if (!view || !last.a) (only ? [only] : IDS).forEach(id => put(id, panel(id)));
-  $('ov').classList.toggle('open', !!view); put('ov', view ? { bilan, manage, add, edit }[view.type](view) : '');
+  $('ov').classList.toggle('open', !!view); put('ov', view ? { bilan, manage, add, edit, backup }[view.type](view) : '');
   const w = view ? view.type : ''; if (w !== last.w) { last.w = w; $('ov').scrollTop = 0; }
   const d = now();
   $('clock').textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + C.hm(C.mins(d));
@@ -253,6 +277,10 @@ $('ov').addEventListener('click', e => {
   else if (f === 'metric') v.metric = x;
   else if (f === 'sel') v.sel = v.sel === +x ? null : +x;
   else if (act === 'add') view = { type: 'add', id, back: v };
+  else if (act === 'save') { write(); loadQr(); view = { type: 'backup', id, back: v }; }
+  else if (f === 'page') v.n += +x;
+  else if (act === 'all') { v.all = true; v.parts = null; }
+  else if (act === 'scanned') { state.bk = C.key(C.addDays(now(), -1)); view = null; }
   else if (act === 'once') return ask('Ta tâche', '', 40, n => { if (n) { create(id, { name: n, once: C.key(C.logicalDay(now(), state.cfg[id])) }); view = v.back || null; } });
   else if (act === 'custom') return ask('Ton objectif', '', 28, n => { if (n) view = { type: 'edit', id, goal: create(id, { name: n }).id, back: v.back }; });
   else if (f === 'preset') {
@@ -288,6 +316,41 @@ const seen = { down: 0, click: 0, ms: 0 }; let lost = '';
 addEventListener('pointerdown', () => { touched = Date.now(); seen.down++; diag(); }, true);
 addEventListener('click', () => { const t = performance.now(); touched = Date.now(); seen.click++; setTimeout(() => { seen.ms = Math.round(performance.now() - t); diag(); }); }, true);
 addEventListener('error', e => { lost = String(e.message || 'erreur').slice(0, 60); diag(); });
+/* Sur la Nest Hub, le système pose une couche <touch-controls> invisible qui avale les touchers, et ferme
+   au bout de 10 min une page qui ne lit aucun média. La page se déclare donc comme récepteur Cast, retire
+   cette couche et recharge une image cachée toutes les 9 min. Méthode documentée par ha-catt-fix (voir README). */
+let castState = '';
+if (!demo && /CrKey/.test(navigator.userAgent)) {
+  castState = 'cast en attente';
+  const clear = () => {
+    document.querySelectorAll('touch-controls').forEach(e => e.remove());
+    document.querySelectorAll('body > div:not([id])').forEach(e => { if (e.innerHTML.includes('--cast-controls')) e.remove(); });
+  };
+  new MutationObserver(clear).observe(document.documentElement, { childList: true, subtree: true });
+  const s = document.createElement('script'), say = t => { castState = t; diag(); };
+  s.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+  s.onerror = () => say('cast non chargé');
+  s.onload = () => {
+    try {
+      const F = cast.framework, X = F.CastReceiverContext.getInstance(), o = new F.CastReceiverOptions(), pl = document.createElement('cast-media-player');
+      pl.style.display = 'none'; document.body.append(pl);
+      o.disableIdleTimeout = true; o.skipPlayersLoad = true;
+      try { o.uiConfig = new F.ui.UiConfig(); o.uiConfig.touchScreenOptimizedApp = true; } catch (e) {}
+      const keep = () => {
+        try {
+          const r = new F.messages.LoadRequestData(), m = r.media = new F.messages.MediaInformation();
+          m.contentId = 'https://cast.home-assistant.io/images/google-nest-hub.png'; m.contentType = 'image/png'; m.streamType = F.messages.StreamType.NONE;
+          m.metadata = new F.messages.GenericMediaMetadata(); m.metadata.title = 'Suivi de vie'; r.autoplay = true; r.requestId = 0;
+          Promise.resolve(X.getPlayerManager().load(r)).then(() => say('cast OK'), () => say('cast sans image'));
+        } catch (e) { say('cast sans image'); }
+      };
+      X.addEventListener(F.system.EventType.READY, () => { say('cast prêt'); keep(); setInterval(keep, 54e4); });
+      X.start(o); clear();
+    } catch (e) { say('cast : ' + String(e && e.message).slice(0, 40)); }
+  };
+  document.head.append(s);
+}
+
 /* Diagnostic de la phase de test : combien de temps l'écran reste-t-il affiché ? */
 let prev = null;
 if (!demo) try { prev = JSON.parse(localStorage.getItem(K + '-vu') || 'null'); } catch (e) {}
@@ -301,7 +364,9 @@ function beat() {
 }
 function diag() {
   if (demo) return;
-  $('diag').textContent = `v6, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${lost ? ', ' + lost : ''}`;
+  $('diag').textContent = `v8, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${castState ? ', ' + castState : ''}${lost ? ', ' + lost : ''}`;
+  const age = state.bk ? Math.max(0, C.daysTo(C.key(now()), C.unkey(state.bk)) - 1) : null;
+  $('bk').textContent = age === null ? 'Aucune sauvegarde (Objectifs › Sauvegarder)' : age > 13 ? `Sauvegarde : ${age} j, à refaire` : age ? `Sauvegarde : il y a ${age} j` : 'Sauvegarde : aujourd’hui';
 }
 if (!demo && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 draw(); save(); beat(); setInterval(beat, 15000);
