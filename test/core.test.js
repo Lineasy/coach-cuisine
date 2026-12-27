@@ -37,3 +37,37 @@ t('sauvegarde', () => {
   const garde = C.migrate(null, D); garde.log.a['2026-12-27'] = { g: { yoga: 20 } }; C.merge(garde, r, false); a.deepEqual(garde.log.a['2026-12-27'], { g: { yoga: 20 } });
   a.equal(C.unpack('abc'), null); a.equal(C.unpack(one.slice(0, 5000)) === null || true, true);
 });
+
+let sd = 5; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+const essai = (out, effet, suivi = 1, bruit = 1) => {
+  const L = C.newLab({ id: 'x', a: 'yoga', out }, at(12, 0, 1), rnd), log = {}, fin = C.addDays(C.unkey(L.start), 29);
+  for (let i = 0; i <= 28; i++) { const k = C.key(C.addDays(C.unkey(L.start), i)), x = i < 28 && +L.seq[i], l = log[k] = { g: {} }; if (i < 28 && (rnd() < suivi ? x : !x)) l.g.yoga = 20; if (i) { const y = +L.seq[i - 1], n = (rnd() + rnd() - 1) * bruit; if (out === 'v') l.v = Math.round(300 + y * effet + n * 30); else l.energy = String(Math.max(1, Math.min(5, Math.round(3 + y * effet + n)))); } }
+  return { L, log, fin };
+};
+t('labo : tirage équilibré', () => { for (let i = 0; i < 20; i++) { const q = C.newLab({ id: 'x', a: 'y', out: 'e' }, day, rnd).seq; a.equal(q.length, 28); for (let b = 0; b < 28; b += 4) a.equal([...q.slice(b, b + 4)].filter(x => x === '1').length, 2); } });
+t('labo : verdicts', () => {
+  const v = (...x) => { const e = essai(...x); return C.result(e.L, e.log, p, e.fin); };
+  a.equal(v('v', -40).verdict, 'mieux'); a.equal(v('v', 40).verdict, 'moins'); a.equal(v('e', 1.3).verdict, 'mieux'); a.equal(v('v', 0, 1, .4).verdict, 'nul'); a.equal(v('v', -40, .3).verdict, 'suivi');
+  const e = essai('v', -40); a.equal(C.result(e.L, e.log, p, C.addDays(e.fin, -5)).done, false); a.equal(C.result(e.L, {}, p, e.fin).verdict, 'court');
+  let faux = 0; for (let i = 0; i < 200; i++) if (['mieux', 'moins'].includes(v('v', 0).verdict)) faux++; console.log('fausses alertes sans effet réel :', faux, '/ 200'); a.ok(faux <= 20);
+  let vrai = 0; for (let i = 0; i < 100; i++) if (v('v', -20).verdict === 'mieux') vrai++; console.log('effet réel de 20 ms détecté :', vrai, '/ 100');
+});
+t('labo et programme du jour', () => {
+  const G = C.migrate(null, day).goals.a; G[0].days = [1, 1, 1, 1, 1, 1, 1]; G[0].since = '2026-12-01'; const L = { id: 'x', a: 'renfo', b: 'muay', out: 'e', start: '2026-12-26', seq: '0101' };
+  a.deepEqual(C.dueToday(G, L, {}, at(12, 0, 26)), ['muay']); a.deepEqual(C.dueToday(G, L, {}, day), ['renfo']); a.deepEqual(C.dueToday(G, L, { lx: 1 }, at(12, 0, 26)), ['renfo']); a.deepEqual(C.dueToday(G, null, {}, day), ['renfo']);
+});
+t('vigilance', () => {
+  const log = {}; for (let i = 1; i < 8; i++) log[C.key(C.addDays(day, -i))] = { v: 300 + i }; log['2026-12-27'] = { v: 340 };
+  const g = C.vigil(log, day); a.ok(g.slow); a.equal(C.readiness({ bed: 1290, wake: 300, form: 'moyen' }, g).color, 'orange'); log['2026-12-27'].v = 306; a.ok(!C.vigil(log, day).slow); a.ok(!C.vigil({ '2026-12-27': { v: 900 } }, day).slow);
+  a.deepEqual(C.pvtScore([200, 600]), { ms: 300, lapses: 1 });
+});
+t('décrochage', () => {
+  const G = [C.newGoal({ id: 'lecture', name: 'Lecture', mode: 'min', target: 20, days: [1, 1, 1, 1, 1, 1, 1] }, 3, C.addDays(day, -60))], log = {};
+  for (let i = 1; i < 25; i++) { const court = i % 4 === 0; log[C.key(C.addDays(day, -i))] = { night: 1, bed: court ? 1400 : 1310, wake: 300, g: court ? {} : { lecture: 20 } }; }
+  log['2026-12-27'] = { night: 1, bed: 1400, wake: 300 }; let d = C.drops(G, log, day); a.equal(d.length, 1); a.equal(d[0].label, 'après une nuit de moins de 7 h'); a.ok(d[0].now); a.equal(C.mini(G[0]), 5);
+  log['2026-12-27'].bed = 1300; a.ok(!C.drops(G, log, day)[0].now);
+});
+t('sauvegarde de la phase 2', () => {
+  const st = C.migrate(null, day); st.labs.a.push(C.newLab({ id: 'l1', a: 'bed', out: 'v' }, day, rnd)); st.goals.a[2].cue = 'après ma douche'; st.goals.a[2].cueOn = '2026-12-20'; st.log.a['2026-12-27'] = { v: 312, vl: 2, lx: 1, g: { yoga: 20 }, due: [] };
+  const r = C.unpack(C.pack(st)[0]); a.deepEqual(r.labs, st.labs); a.deepEqual(r.log.a['2026-12-27'], st.log.a['2026-12-27']); a.equal(r.goals.a[2].cue, 'après ma douche'); const n = C.migrate(null, day); C.merge(n, r, false); a.equal(n.labs.a.length, 1);
+});
